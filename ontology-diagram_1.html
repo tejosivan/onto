@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Engineering Knowledge Graph — Ontology</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --cat-shared: #2a78d6;
+    --cat-github: #008300;
+    --cat-jira: #e87ba4;
+    --cat-sharepoint: #eda100;
+    --cat-semantic: #1baf7a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --cat-shared: #3987e5;
+      --cat-github: #008300;
+      --cat-jira: #d55181;
+      --cat-sharepoint: #c98500;
+      --cat-semantic: #199e70;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --page: #0d0d0d;
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255,255,255,0.10);
+    --cat-shared: #3987e5;
+    --cat-github: #008300;
+    --cat-jira: #d55181;
+    --cat-sharepoint: #c98500;
+    --cat-semantic: #199e70;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body.viz-root {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    padding: 20px;
+  }
+  .frame {
+    max-width: 1560px; margin: 0 auto;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px 16px;
+  }
+  header { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  header .titles { flex: 1 1 auto; min-width: 260px; }
+  h1 { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+  .sub { font-size: 13px; color: var(--text-secondary); margin-top: 3px; }
+  .controls { display: flex; gap: 8px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    font: inherit; font-size: 12.5px; padding: 6px 12px; border: none;
+    background: transparent; color: var(--text-secondary); cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--text-primary) 8%, transparent); color: var(--text-primary); font-weight: 600; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 14px 0 10px; align-items: center; }
+  .legend .item { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); }
+  .legend .dot { width: 10px; height: 10px; border-radius: 3px; }
+  .legend .cross-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); white-space: nowrap; }
+  .legend .cross-key svg { display: block; }
+  .hint { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+  .main { display: flex; gap: 16px; align-items: stretch; }
+  .diagram-wrap { flex: 1 1 auto; min-width: 0; border: 1px solid var(--grid); border-radius: 10px; overflow: hidden; background: var(--surface-1); }
+  svg { display: block; width: 100%; height: auto; }
+
+  .panel {
+    flex: 0 0 300px; border: 1px solid var(--grid); border-radius: 10px;
+    padding: 14px 16px; font-size: 13px; overflow-y: auto; max-height: 760px;
+  }
+  .panel .placeholder { color: var(--muted); line-height: 1.5; }
+  .panel h2 { font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .panel .chip { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--text-primary);
+    background: color-mix(in srgb, var(--chip-c) 18%, transparent); border: 1px solid var(--chip-c); }
+  .panel .sec-labels { color: var(--text-secondary); font-size: 12px; margin: 6px 0 10px; }
+  .panel h3 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
+  .panel table { width: 100%; border-collapse: collapse; }
+  .panel td { padding: 3px 0; vertical-align: top; border-bottom: 1px solid var(--grid); }
+  .panel td.k { color: var(--text-secondary); font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding-right: 10px; white-space: nowrap; }
+  .panel td.v { color: var(--muted); font-size: 12px; text-align: right; overflow-wrap: anywhere; }
+  .panel .rel { padding: 3px 0; border-bottom: 1px solid var(--grid); line-height: 1.45; }
+  .panel .rel .rtype { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--text-secondary); }
+  .panel .rel .rnode { font-weight: 600; cursor: pointer; }
+  .panel .rel .rnode:hover { text-decoration: underline; }
+  .panel .optional-note { font-size: 11.5px; color: var(--muted); font-style: italic; margin-top: 4px; }
+
+  /* Table view */
+  .tableview { display: none; border: 1px solid var(--grid); border-radius: 10px; padding: 6px 16px 16px; max-height: 780px; overflow-y: auto; }
+  .tableview.active { display: block; }
+  .main.hidden { display: none; }
+  .tableview h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 18px 0 6px; font-weight: 600; }
+  .tableview table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .tableview th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--baseline); }
+  .tableview td { padding: 5px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  .tableview td.mono { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; }
+  .tableview .ncell { display: inline-flex; align-items: center; gap: 6px; }
+  .tableview .ncell .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+  .tableview td.note { color: var(--muted); font-size: 12px; }
+
+  footer { margin-top: 10px; font-size: 11.5px; color: var(--muted); }
+
+  /* SVG element styles */
+  .cluster-box { fill: none; stroke: var(--grid); stroke-dasharray: 3 4; rx: 12; }
+  .cluster-title { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; fill: var(--muted); }
+  .edge { fill: none; stroke: var(--baseline); stroke-width: 1; opacity: 0.45; transition: opacity .12s, stroke-width .12s; }
+  .edge.cross { stroke-dasharray: 5 4; opacity: 0.6; }
+  .edge.hl { stroke-width: 2; opacity: 1; }
+  .edge.dim { opacity: 0.08; }
+  .edge-label { font-size: 10.5px; font-family: ui-monospace, Menlo, monospace; fill: var(--text-secondary);
+    paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; display: none; }
+  .edge-label.hl { display: block; }
+  .node { cursor: pointer; }
+  .node rect { stroke-width: 1.5; transition: opacity .12s; }
+  .node text { font-size: 13px; font-weight: 600; fill: var(--text-primary); pointer-events: none; }
+  .node .opt-mark { font-size: 10px; font-weight: 500; fill: var(--muted); }
+  .node.dim { opacity: 0.25; }
+  .node.selected rect { stroke-width: 3; }
+</style>
+</head>
+<body class="viz-root">
+<div class="frame">
+  <header>
+    <div class="titles">
+      <h1>Engineering Knowledge Graph — Ontology</h1>
+      <div class="sub">Property-graph schema across GitHub, Jira &amp; SharePoint · 31 node types · 70+ relationship types · v1.0</div>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="View">
+        <button id="btn-diagram" aria-pressed="true">Diagram</button>
+        <button id="btn-table" aria-pressed="false">Table</button>
+      </div>
+      <div class="seg" role="group" aria-label="Theme">
+        <button data-theme-set="auto" aria-pressed="true">Auto</button>
+        <button data-theme-set="light" aria-pressed="false">Light</button>
+        <button data-theme-set="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="legend" id="legend"></div>
+
+  <div class="main" id="main-diagram">
+    <div class="diagram-wrap">
+      <svg id="svg" viewBox="0 0 1500 1010" role="img" aria-label="Ontology diagram: node types grouped by source system with typed relationships"></svg>
+    </div>
+    <aside class="panel" id="panel">
+      <div class="placeholder">
+        <strong>Hover</strong> a node to trace its relationships.<br><br>
+        <strong>Click</strong> a node to pin it and inspect its properties and every edge in and out of it.<br><br>
+        Dashed edges are <strong>cross-source</strong> links — the reason to build one graph instead of three silos.
+      </div>
+    </aside>
+  </div>
+
+  <div class="tableview" id="tableview"></div>
+
+  <footer>Companion to <em>engineering-knowledge-graph-ontology.md</em> — the full spec with per-property tables, constraints, and example Cypher. Italicized <em>(opt)</em> nodes are optional extensions.</footer>
+</div>
+
+<script>
+const CATS = {
+  shared:     { name: 'Shared / Identity', v: 'var(--cat-shared)' },
+  github:     { name: 'GitHub',            v: 'var(--cat-github)' },
+  jira:       { name: 'Jira',              v: 'var(--cat-jira)' },
+  sharepoint: { name: 'SharePoint',        v: 'var(--cat-sharepoint)' },
+  semantic:   { name: 'GraphRAG layer',    v: 'var(--cat-semantic)' },
+};
+
+// ---- Nodes: id, x, y (center), category, secondary labels, key properties ----
+const NODES = [
+  // Shared
+  { id:'Person', x:690, y:140, cat:'shared', sec:['Actor'], props:['id: uuid','displayName: string','email: string · unique','title: string','active: boolean'], desc:'One node per human, unified across all three systems via entity resolution.' },
+  { id:'Account', x:690, y:250, cat:'shared', sec:['Actor'], props:['source: github|jira|sharepoint','sourceId: string · unique','username: string','url: string'], desc:'A per-system identity owned by a Person.' },
+  { id:'Team', x:690, y:360, cat:'shared', sec:['Actor'], props:['name: string','source: string'], desc:'Group of people; from GitHub teams, Jira groups, or curated.' },
+  { id:'Project', x:690, y:480, cat:'shared', sec:[], props:['name: string','key: string','description: string','status: string'], desc:'Business-level umbrella tying repos, Jira projects and sites together. Usually curated.' },
+  // GitHub
+  { id:'Organization', x:155, y:125, cat:'github', sec:['Container'], props:['login: string','name: string','url: string'] },
+  { id:'Repository', x:360, y:125, cat:'github', sec:['Container'], props:['fullName: string · unique','description: string','defaultBranch: string','primaryLanguage: string','visibility: string','isArchived: boolean'] },
+  { id:'Branch', x:155, y:215, cat:'github', sec:[], props:['name: string','isDefault: boolean','isProtected: boolean'] },
+  { id:'Commit', x:360, y:290, cat:'github', sec:['Event','Content'], props:['sha: string · unique','message: text · chunked','authoredAt: datetime','additions/deletions: int'] },
+  { id:'File', x:155, y:385, cat:'github', sec:['Content'], props:['path: string','language: string','kind: code|markdown|config|…','sizeBytes, lineCount: int'], desc:'One node per file path per repo. Markdown files also get :Document.' },
+  { id:'PullRequest', x:360, y:465, cat:'github', sec:['WorkItem','Content'], props:['number: int','title, body: text · chunked','state: open|merged|closed','createdAt, mergedAt: datetime'] },
+  { id:'GitHubIssue', x:155, y:550, cat:'github', sec:['WorkItem','Content'], opt:true, props:['number: int','title, body: text · chunked','state: string','labels: string[]'], desc:'Only if GitHub Issues are used alongside Jira.' },
+  { id:'Review', x:360, y:635, cat:'github', sec:['Content'], props:['state: approved|changes_requested|…','body: text · chunked','submittedAt: datetime'] },
+  { id:'Comment', x:155, y:700, cat:'github', sec:['Content'], props:['body: text · chunked','createdAt: datetime','source: github|jira|sharepoint'], desc:'Shared node type across all three systems.' },
+  { id:'Release', x:360, y:775, cat:'github', sec:['Event'], props:['tagName: string','body: release notes · chunked','publishedAt: datetime'] },
+  { id:'WorkflowRun', x:155, y:830, cat:'github', sec:['Event'], opt:true, props:['workflowName: string','status, conclusion: string','startedAt, completedAt: datetime'] },
+  // Jira
+  { id:'JiraProject', x:1050, y:130, cat:'jira', sec:['Container'], props:['key: string · unique','name: string','projectType: string'] },
+  { id:'JiraIssue', x:1300, y:180, cat:'jira', sec:['WorkItem','Content'], props:['key: string · unique (join key!)','issueType: Epic|Story|Task|Bug|…','summary, description: text · chunked','status, statusCategory: string','priority: string','storyPoints: float'] },
+  { id:'Sprint', x:1050, y:260, cat:'jira', sec:[], props:['name: string','state: future|active|closed','startDate, endDate: datetime','goal: string'] },
+  { id:'Board', x:1050, y:390, cat:'jira', sec:['Container'], opt:true, props:['name: string','type: scrum|kanban'] },
+  { id:'Component', x:1300, y:320, cat:'jira', sec:[], props:['name: string','description: string'], desc:'Functional area — often maps 1:1 to repositories.' },
+  { id:'Version', x:1300, y:450, cat:'jira', sec:['Event'], props:['name: string','released: boolean','releaseDate: datetime'] },
+  // SharePoint
+  { id:'Site', x:1050, y:590, cat:'sharepoint', sec:['Container'], props:['name: string','url: string','description: string'] },
+  { id:'DocumentLibrary', x:1050, y:700, cat:'sharepoint', sec:['Container'], props:['name: string'] },
+  { id:'Folder', x:1050, y:810, cat:'sharepoint', sec:['Container'], props:['name: string','path: string'] },
+  { id:'ListItem', x:1050, y:915, cat:'sharepoint', sec:['Content'], opt:true, props:['fields: per-list schema'], desc:'For SharePoint lists used as structured trackers.' },
+  { id:'Document', x:1300, y:620, cat:'sharepoint', sec:['Content'], props:['name, title: string','fileType: docx|pptx|xlsx|pdf|…','modifiedAt: datetime','versionLabel: string','sensitivity: string'], desc:'GitHub markdown files also carry :Document — one label for all docs.' },
+  { id:'SitePage', x:1300, y:750, cat:'sharepoint', sec:['Content'], props:['title: string','createdAt, modifiedAt: datetime'] },
+  { id:'DocumentVersion', x:1300, y:870, cat:'sharepoint', sec:['Event'], opt:true, props:['versionLabel: string','modifiedAt: datetime','comment: string'] },
+  // Semantic
+  { id:'Chunk', x:690, y:690, cat:'semantic', sec:['SemanticNode'], props:['text: string','embedding: float[] (vector index)','tokenCount, position: int','sourceType: string'], desc:'The retrieval unit — bridge between vector search and graph traversal.' },
+  { id:'Topic', x:690, y:800, cat:'semantic', sec:['SemanticNode'], props:['name: string','description: string','frequency: int'] },
+  { id:'Community', x:690, y:905, cat:'semantic', sec:['SemanticNode'], opt:true, props:['summary: LLM-written','level: int'], desc:'Microsoft-GraphRAG-style cluster summaries for “global” questions.' },
+];
+
+// ---- Edges: s(ource), t(arget), type, cross?, self?, bend, note ----
+const EDGES = [
+  // Identity & org
+  { s:'Person', t:'Account', type:'HAS_ACCOUNT', note:'The identity-resolution join' },
+  { s:'Person', t:'Team', type:'MEMBER_OF', bend:40 },
+  { s:'Team', t:'Organization', type:'MEMBER_OF', bend:-30 },
+  { s:'Person', t:'Project', type:'CONTRIBUTES_TO', bend:60, note:'Optional curated edge' },
+  // GitHub structure
+  { s:'Repository', t:'Organization', type:'OWNED_BY' },
+  { s:'Branch', t:'Repository', type:'BRANCH_OF' },
+  { s:'File', t:'Repository', type:'IN_REPOSITORY', bend:-40 },
+  { s:'Commit', t:'Repository', type:'IN_REPOSITORY', bend:20 },
+  { s:'Commit', t:'Branch', type:'ON_BRANCH', bend:15 },
+  { s:'Commit', t:'Commit', type:'PARENT_OF', self:true, note:'The commit DAG' },
+  // GitHub activity
+  { s:'Person', t:'Commit', type:'AUTHORED · COMMITTED', bend:-30 },
+  { s:'Commit', t:'File', type:'MODIFIED {changeType, +/-}', bend:15, note:'The code-history workhorse' },
+  { s:'Person', t:'PullRequest', type:'OPENED · MERGED', bend:-20 },
+  { s:'Person', t:'GitHubIssue', type:'OPENED', bend:-70 },
+  { s:'PullRequest', t:'Commit', type:'INCLUDES', bend:15 },
+  { s:'PullRequest', t:'Branch', type:'FROM_BRANCH · TO_BRANCH', bend:40 },
+  { s:'PullRequest', t:'Repository', type:'IN_REPOSITORY', bend:55 },
+  { s:'GitHubIssue', t:'Repository', type:'IN_REPOSITORY', bend:-80 },
+  { s:'Person', t:'Review', type:'WROTE', bend:-45 },
+  { s:'Review', t:'PullRequest', type:'REVIEWS', bend:15 },
+  { s:'PullRequest', t:'Person', type:'REQUESTED_REVIEWER', bend:45 },
+  { s:'Person', t:'Comment', type:'WROTE', bend:-60 },
+  { s:'Comment', t:'PullRequest', type:'ON', bend:15 },
+  { s:'Comment', t:'GitHubIssue', type:'ON', bend:-15 },
+  { s:'Release', t:'Commit', type:'TAGS', bend:60 },
+  { s:'Release', t:'Repository', type:'RELEASES', bend:85 },
+  { s:'WorkflowRun', t:'Commit', type:'RAN_FOR', bend:-70 },
+  { s:'WorkflowRun', t:'PullRequest', type:'RAN_FOR', bend:-25 },
+  // Jira
+  { s:'JiraIssue', t:'JiraProject', type:'IN_PROJECT' },
+  { s:'JiraProject', t:'Person', type:'LED_BY', bend:-25 },
+  { s:'JiraIssue', t:'JiraIssue', type:'PART_OF_EPIC · SUBTASK_OF · BLOCKS · DUPLICATES · RELATES_TO', short:'PART_OF_EPIC · BLOCKS · …', self:true },
+  { s:'JiraIssue', t:'Sprint', type:'IN_SPRINT', bend:10 },
+  { s:'Sprint', t:'Board', type:'ON_BOARD' },
+  { s:'Person', t:'JiraIssue', type:'REPORTED', bend:-40 },
+  { s:'JiraIssue', t:'Person', type:'ASSIGNED_TO', bend:40 },
+  { s:'JiraIssue', t:'Component', type:'AFFECTS' },
+  { s:'Component', t:'JiraProject', type:'IN_PROJECT', bend:25 },
+  { s:'JiraIssue', t:'Version', type:'FIXED_IN', bend:25 },
+  { s:'Version', t:'JiraProject', type:'IN_PROJECT', bend:60 },
+  // SharePoint
+  { s:'DocumentLibrary', t:'Site', type:'IN_SITE' },
+  { s:'SitePage', t:'Site', type:'IN_SITE', bend:30 },
+  { s:'Folder', t:'DocumentLibrary', type:'IN_LIBRARY' },
+  { s:'Folder', t:'Folder', type:'IN_FOLDER', self:true },
+  { s:'Document', t:'Folder', type:'IN_FOLDER', bend:20 },
+  { s:'Person', t:'Document', type:'AUTHORED · LAST_MODIFIED', bend:70 },
+  { s:'Person', t:'SitePage', type:'AUTHORED', bend:95 },
+  { s:'DocumentVersion', t:'Document', type:'VERSION_OF', bend:20 },
+  { s:'Document', t:'SitePage', type:'LINKS_TO', bend:-20 },
+  { s:'ListItem', t:'Site', type:'IN_SITE', bend:-60 },
+  // Cross-source ⭐
+  { s:'Commit', t:'JiraIssue', type:'REFERENCES', cross:true, bend:-140, note:'Issue key parsed from commit message (smart commits)' },
+  { s:'PullRequest', t:'JiraIssue', type:'IMPLEMENTS', cross:true, bend:-110, note:'Issue key in PR title / body / branch name' },
+  { s:'JiraIssue', t:'Repository', type:'REFERENCES', cross:true, bend:-170, note:'GitHub URLs in issue text (dev panel)' },
+  { s:'Comment', t:'JiraIssue', type:'ON', cross:true, bend:200, note:'Jira comments use the same Comment node' },
+  { s:'Comment', t:'Document', type:'ON', cross:true, bend:170 },
+  { s:'Document', t:'JiraIssue', type:'MENTIONS', cross:true, bend:-90, note:'Keys & URLs parsed from document text' },
+  { s:'Document', t:'Repository', type:'MENTIONS', cross:true, bend:-200 },
+  { s:'Document', t:'Project', type:'DOCUMENTS', cross:true, bend:-40, note:'Curated or classifier-assigned' },
+  { s:'Component', t:'Repository', type:'MAPS_TO', cross:true, bend:-120, note:'Curated; hugely valuable bridge' },
+  { s:'Repository', t:'Project', type:'PART_OF', cross:true, bend:-60, note:'Curated umbrella grouping' },
+  { s:'JiraProject', t:'Project', type:'PART_OF', cross:true, bend:40 },
+  { s:'Site', t:'Project', type:'PART_OF', cross:true, bend:30 },
+  { s:'Version', t:'Release', type:'CORRESPONDS_TO', cross:true, bend:130, note:'Name/date matching' },
+  // Semantic layer
+  { s:'Chunk', t:'Document', type:'PART_OF', bend:-25, note:'Any :Content node can be chunked' },
+  { s:'Chunk', t:'File', type:'PART_OF', bend:30 },
+  { s:'Chunk', t:'JiraIssue', type:'PART_OF', bend:-60 },
+  { s:'Chunk', t:'PullRequest', type:'PART_OF', bend:-30 },
+  { s:'Chunk', t:'Chunk', type:'NEXT', self:true, note:'Reading order' },
+  { s:'Chunk', t:'Topic', type:'ABOUT {score}' },
+  { s:'Chunk', t:'Person', type:'MENTIONS {confidence}', bend:-120, note:'Entity linking from extraction — also targets JiraIssue, Repository, File, Component…' },
+  { s:'Topic', t:'Topic', type:'RELATED_TO {weight}', self:true },
+  { s:'Topic', t:'Community', type:'IN_COMMUNITY' },
+];
+
+const CLUSTERS = [
+  { cat:'github',     label:'GITHUB',        x:44,  y:66,  w:428, h:822 },
+  { cat:'shared',     label:'SHARED / IDENTITY', x:568, y:66, w:246, h:474 },
+  { cat:'semantic',   label:'GRAPHRAG LAYER',x:568, y:618, w:246, h:344 },
+  { cat:'jira',       label:'JIRA',          x:948, y:66,  w:474, h:442 },
+  { cat:'sharepoint', label:'SHAREPOINT',    x:948, y:534, w:474, h:428 },
+];
+
+const NW = 172, NH = 44;
+const byId = Object.fromEntries(NODES.map(n => [n.id, n]));
+const svg = document.getElementById('svg');
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// defs: arrow markers (default + per category)
+const defs = el('defs', {}, svg);
+function marker(id, color) {
+  const m = el('marker', { id, viewBox:'0 0 10 10', refX:'9', refY:'5', markerWidth:'7', markerHeight:'7', orient:'auto-start-reverse' }, defs);
+  el('path', { d:'M 0 1 L 9 5 L 0 9 z', fill: color }, m);
+}
+marker('arr-default', 'var(--baseline)');
+for (const c in CATS) marker('arr-' + c, CATS[c].v);
+
+const gClusters = el('g', {}, svg);
+const gEdges = el('g', {}, svg);
+const gLabels = el('g', {}, svg);
+const gNodes = el('g', {}, svg);
+
+// clusters
+for (const c of CLUSTERS) {
+  el('rect', { x:c.x, y:c.y, width:c.w, height:c.h, rx:12, class:'cluster-box' }, gClusters);
+  const t = el('text', { x:c.x + 14, y:c.y + 22, class:'cluster-title' }, gClusters);
+  t.textContent = c.label;
+}
+
+// edge geometry: trim to node-rect borders, curve via perpendicular bend
+function edgePath(e) {
+  const a = byId[e.s], b = byId[e.t];
+  if (e.self) {
+    const x = a.x + NW/2, y = a.y;
+    return { d: `M ${x} ${y-10} C ${x+56} ${y-34}, ${x+56} ${y+34}, ${x} ${y+10}`, lx: a.x, ly: a.y + NH/2 + 16, anchor: 'middle' };
+  }
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+  const bend = e.bend || 0;
+  const mx = (a.x + b.x)/2 - dy/len * bend, my = (a.y + b.y)/2 + dx/len * bend;
+  function clip(cx, cy, tx, ty) { // point on rect border of node centered (cx,cy) toward (tx,ty)
+    const ddx = tx - cx, ddy = ty - cy;
+    const sx = ddx !== 0 ? (NW/2 + 4) / Math.abs(ddx) : Infinity;
+    const sy = ddy !== 0 ? (NH/2 + 4) / Math.abs(ddy) : Infinity;
+    const s = Math.min(sx, sy, 1);
+    return [cx + ddx*s, cy + ddy*s];
+  }
+  const [sx, sy] = clip(a.x, a.y, mx, my);
+  const [tx, ty] = clip(b.x, b.y, mx, my);
+  return { d: `M ${sx} ${sy} Q ${mx} ${my} ${tx} ${ty}`,
+           lx: (sx + 2*mx + tx)/4, ly: (sy + 2*my + ty)/4 };
+}
+
+const edgeEls = EDGES.map((e, i) => {
+  const { d, lx, ly, anchor } = edgePath(e);
+  const p = el('path', { d, class:'edge' + (e.cross ? ' cross' : ''), 'marker-end':'url(#arr-default)' }, gEdges);
+  const lab = el('text', { x:lx, y:ly, class:'edge-label', 'text-anchor': anchor || 'middle' }, gLabels);
+  lab.textContent = e.short || e.type;
+  return { e, p, lab };
+});
+
+// nodes
+const nodeEls = {};
+for (const n of NODES) {
+  const g = el('g', { class:'node', tabindex:'0', role:'button', 'aria-label': n.id + ' (' + CATS[n.cat].name + ')' }, gNodes);
+  const c = CATS[n.cat].v;
+  el('rect', { x:n.x - NW/2, y:n.y - NH/2, width:NW, height:NH, rx:9,
+    fill:`color-mix(in srgb, ${c} 13%, var(--surface-1))`, stroke:c }, g);
+  el('circle', { cx:n.x - NW/2 + 15, cy:n.y, r:4.5, fill:c }, g);
+  const t = el('text', { x:n.x - NW/2 + 27, y:n.y + (n.opt ? -1 : 4.5) }, g);
+  t.textContent = n.id;
+  if (n.opt) { const o = el('text', { x:n.x - NW/2 + 27, y:n.y + 13, class:'opt-mark' }, g); o.textContent = '(optional)'; }
+  nodeEls[n.id] = g;
+  g.addEventListener('mouseenter', () => { if (!pinned) highlight(n.id); });
+  g.addEventListener('mouseleave', () => { if (!pinned) clearHighlight(); });
+  g.addEventListener('click', (ev) => { ev.stopPropagation(); pin(n.id); });
+  g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pin(n.id); } });
+}
+svg.addEventListener('click', () => unpin());
+
+let pinned = null;
+function highlight(id) {
+  const cat = byId[id].cat;
+  const connected = new Set([id]);
+  for (const { e, p, lab } of edgeEls) {
+    const on = e.s === id || e.t === id;
+    p.classList.toggle('hl', on); p.classList.toggle('dim', !on);
+    lab.classList.toggle('hl', on);
+    if (on) { p.style.stroke = CATS[cat].v; p.setAttribute('marker-end', `url(#arr-${cat})`); connected.add(e.s); connected.add(e.t); }
+    else { p.style.stroke = ''; p.setAttribute('marker-end', 'url(#arr-default)'); }
+  }
+  for (const n of NODES) nodeEls[n.id].classList.toggle('dim', !connected.has(n.id));
+}
+function clearHighlight() {
+  for (const { p, lab } of edgeEls) {
+    p.classList.remove('hl', 'dim'); lab.classList.remove('hl');
+    p.style.stroke = ''; p.setAttribute('marker-end', 'url(#arr-default)');
+  }
+  for (const n of NODES) { nodeEls[n.id].classList.remove('dim'); nodeEls[n.id].classList.remove('selected'); }
+}
+function pin(id) {
+  pinned = id;
+  clearHighlight(); highlight(id);
+  nodeEls[id].classList.add('selected');
+  renderPanel(id);
+}
+function unpin() { pinned = null; clearHighlight(); renderPanelDefault(); }
+
+// details panel
+const panel = document.getElementById('panel');
+function renderPanelDefault() {
+  panel.innerHTML = '<div class="placeholder"><strong>Hover</strong> a node to trace its relationships.<br><br><strong>Click</strong> a node to pin it and inspect its properties and every edge in and out of it.<br><br>Dashed edges are <strong>cross-source</strong> links — the reason to build one graph instead of three silos.</div>';
+}
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function renderPanel(id) {
+  const n = byId[id];
+  const c = CATS[n.cat].v;
+  let h = `<h2>${esc(n.id)} <span class="chip" style="--chip-c:${c}">${esc(CATS[n.cat].name)}</span></h2>`;
+  h += `<div class="sec-labels">Labels: :${esc(n.id)}${n.sec.map(s => ':' + esc(s)).join('')}</div>`;
+  if (n.desc) h += `<div style="font-size:12.5px;color:var(--text-secondary);line-height:1.45">${esc(n.desc)}</div>`;
+  if (n.opt) h += `<div class="optional-note">Optional node type — add when a real question demands it.</div>`;
+  h += `<h3>Properties</h3><table>` + n.props.map(p => {
+    const i = p.indexOf(':');
+    return `<tr><td class="k">${esc(i > 0 ? p.slice(0, i) : p)}</td><td class="v">${esc(i > 0 ? p.slice(i + 1).trim() : '')}</td></tr>`;
+  }).join('') + `</table>`;
+  const out = EDGES.filter(e => e.s === id), inn = EDGES.filter(e => e.t === id && e.s !== id);
+  const rel = (e, dir) => `<div class="rel">${dir === 'out'
+    ? `<span class="rtype">-[:${esc(e.type)}]→</span> <span class="rnode" data-go="${esc(e.t)}">${esc(e.t)}</span>`
+    : `<span class="rnode" data-go="${esc(e.s)}">${esc(e.s)}</span> <span class="rtype">-[:${esc(e.type)}]→</span>`}` +
+    `${e.cross ? ' <span style="color:var(--muted);font-size:11px">· cross-source</span>' : ''}` +
+    `${e.note ? `<div style="font-size:11.5px;color:var(--muted)">${esc(e.note)}</div>` : ''}</div>`;
+  if (out.length) h += `<h3>Outgoing (${out.length})</h3>` + out.map(e => rel(e, 'out')).join('');
+  if (inn.length) h += `<h3>Incoming (${inn.length})</h3>` + inn.map(e => rel(e, 'in')).join('');
+  panel.innerHTML = h;
+  panel.querySelectorAll('[data-go]').forEach(elm => elm.addEventListener('click', () => pin(elm.dataset.go)));
+}
+
+// legend
+const legend = document.getElementById('legend');
+legend.innerHTML = Object.entries(CATS).map(([k, c]) =>
+  `<span class="item"><span class="dot" style="background:${c.v}"></span>${c.name}</span>`).join('') +
+  `<span class="cross-key"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="var(--text-secondary)" stroke-width="1.5" stroke-dasharray="5 4"/></svg>cross-source edge</span>` +
+  `<span class="hint">Hover to trace · click to pin &amp; inspect</span>`;
+
+// table view
+const tv = document.getElementById('tableview');
+const SECTIONS = [
+  ['Identity & organization', e => ['HAS_ACCOUNT','MEMBER_OF','CONTRIBUTES_TO'].some(t => e.type.includes(t))],
+  ['Cross-source ⭐', e => e.cross],
+  ['GraphRAG layer', e => byId[e.s].cat === 'semantic' || byId[e.t].cat === 'semantic'],
+  ['GitHub', e => byId[e.s].cat === 'github' && byId[e.t].cat !== 'shared' || (byId[e.s].cat === 'shared' && byId[e.t].cat === 'github')],
+  ['Jira', e => (byId[e.s].cat === 'jira' || byId[e.t].cat === 'jira')],
+  ['SharePoint', e => (byId[e.s].cat === 'sharepoint' || byId[e.t].cat === 'sharepoint')],
+];
+function ncell(id) {
+  const n = byId[id];
+  return `<span class="ncell"><span class="dot" style="background:${CATS[n.cat].v}"></span>${esc(id)}</span>`;
+}
+(function buildTable() {
+  const used = new Set();
+  let h = '';
+  for (const [title, match] of SECTIONS) {
+    const rows = EDGES.filter(e => !used.has(e) && match(e));
+    rows.forEach(e => used.add(e));
+    if (!rows.length) continue;
+    h += `<h3>${title} (${rows.length})</h3><table><thead><tr><th>From</th><th>Relationship</th><th>To</th><th>Notes</th></tr></thead><tbody>`;
+    h += rows.map(e => `<tr><td>${ncell(e.s)}</td><td class="mono">-[:${esc(e.type)}]→</td><td>${ncell(e.t)}</td><td class="note">${esc(e.note || '')}</td></tr>`).join('');
+    h += `</tbody></table>`;
+  }
+  tv.innerHTML = h;
+})();
+
+// view toggle
+const btnD = document.getElementById('btn-diagram'), btnT = document.getElementById('btn-table');
+const mainD = document.getElementById('main-diagram');
+btnD.addEventListener('click', () => { mainD.classList.remove('hidden'); tv.classList.remove('active'); btnD.setAttribute('aria-pressed','true'); btnT.setAttribute('aria-pressed','false'); });
+btnT.addEventListener('click', () => { mainD.classList.add('hidden'); tv.classList.add('active'); btnD.setAttribute('aria-pressed','false'); btnT.setAttribute('aria-pressed','true'); });
+
+// theme toggle
+document.querySelectorAll('[data-theme-set]').forEach(b => b.addEventListener('click', () => {
+  const v = b.dataset.themeSet;
+  if (v === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', v);
+  document.querySelectorAll('[data-theme-set]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+}));
+
+renderPanelDefault();
+</script>
+</body>
+</html>
